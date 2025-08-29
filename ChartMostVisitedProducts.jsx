@@ -1,0 +1,190 @@
+import React, { useEffect, useRef, useState } from 'react';
+import anychart from 'anychart';
+
+// Helper functions to get default date ranges
+function getTodayDateTime() {
+  const now = new Date();
+  now.setHours(0, 0, 0, 0);
+  return now.toISOString().slice(0, 16);
+}
+function getTomorrowDateTime() {
+  const tomorrow = new Date();
+  tomorrow.setDate(tomorrow.getDate() + 1);
+  tomorrow.setHours(23, 59, 0, 0);
+  return tomorrow.toISOString().slice(0, 16);
+}
+
+const ChartMostVisitedProducts = ({ MY_COLOR, onShowMore }) => {
+  const chartRef = useRef(null);
+  const chartInstanceRef = useRef(null);
+  const [isCalendarOpen, setIsCalendarOpen] = useState(false);
+  const calendarRef = useRef(null);
+  const [startDate, setStartDate] = useState(getTodayDateTime());
+  const [endDate, setEndDate] = useState(getTomorrowDateTime());
+  const [chartData, setChartData] = useState([]);
+  const [isLoading, setIsLoading] = useState(true); // NEW: Loading state
+  const [chartTitle, setChartTitle] = useState(''); // NEW: Dynamic title state
+
+  const ProjectId = 94; 
+
+  function getDataForDateRange(start, end) {
+    setIsLoading(true);
+    return fetch(`${import.meta.env.VITE_API_URL}/getQAdata`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        projectId: ProjectId,
+        start_time: start.slice(0, 10),
+        end_time: end.slice(0, 10),
+      }),
+    })
+    .then(response => {
+      if (!response.ok) {
+        throw new Error(`HTTP error! status: ${response.status}`);
+      }
+      return response.json();
+    })
+    .then(data => {
+      setIsLoading(false);
+      const products = data.Product || {};
+      const transformedData = Object.keys(products)
+        .filter((key) => key !== 'totalCount')
+        .map((product) => ({
+          x: product,
+          value: products[product].totalCount,
+        }));
+      
+      if (!transformedData || transformedData.length === 0) {
+        return [];
+      }
+      return transformedData;
+    })
+    .catch(error => {
+      console.error('Error fetching visited products data:', error);
+      setIsLoading(false);
+      return [];
+    });
+  }
+
+  // NEW: useEffect to fetch data on initial load
+  useEffect(() => {
+    // Set the dynamic chart title based on ProjectId
+    const name = [94, 105].includes(parseInt(ProjectId)) ? 'Most Visited Blogs' : 'Most Visited Products';
+    setChartTitle(name);
+
+    // Fetch the initial data
+    getDataForDateRange(startDate, endDate).then(data => {
+      setChartData(data);
+       console.log('API returned and transformed data:', data);
+    });
+  }, []); // Empty dependency array means this runs only once on mount
+
+  // useEffect to draw the chart when data is available
+  useEffect(() => {
+    if (chartRef.current && !isLoading) {
+      if (chartInstanceRef.current) {
+        chartInstanceRef.current.dispose();
+      }
+
+      const noData = !chartData || chartData.length === 0;
+      if (noData) {
+        chartRef.current.innerHTML = ''; // Clear previous chart if no new data
+        return;
+      }
+      
+      const chart = anychart.pie3d(chartData);
+      chart.innerRadius('30%');
+      chart.title({
+        text: chartTitle, // Use the dynamic title from state
+        fontSize: '0.8rem',
+        fontWeight: '400',
+        fontFamily: 'Roboto, sans-serif',
+        fontColor: 'black',
+        hAlign: 'center',
+        vAlign: 'top',
+      });
+      chart.container(chartRef.current);
+      chart.draw();
+      chartInstanceRef.current = chart;
+    }
+  }, [chartData, isLoading, chartTitle]); // Re-run if data, loading state, or title changes
+
+  // useEffect to handle closing the calendar
+  useEffect(() => {
+    const onWinClick = (e) => {
+      if (calendarRef.current && !calendarRef.current.contains(e.target) && !e.target.closest('[data-productbtn]')) {
+        setIsCalendarOpen(false);
+      }
+    };
+    window.addEventListener('click', onWinClick);
+    return () => window.removeEventListener('click', onWinClick);
+  }, []);
+
+  const handleShow = (e) => {
+    e.preventDefault();
+    e.stopPropagation();
+    setIsCalendarOpen(false);
+    getDataForDateRange(startDate, endDate).then(data => {
+      setChartData(data);
+    });
+      console.log('Fetching data for range:', { 
+        start: startDate, 
+        end: endDate 
+    });
+    
+  };
+
+  const noData = !chartData || chartData.length === 0;
+
+  return (
+    <div className="bg-white rounded-xl shadow-md p-4 w-full sm:w-[48%] lg:w-[30%] min-w-[250px] h-[350px] flex flex-col relative">
+      <div className="flex justify-between items-center mb-2">
+        <button
+          type="button"
+          className="text-white px-2 py-2 rounded-lg transition-colors"
+          onClick={() => onShowMore('chart2')}
+          style={{ backgroundColor: MY_COLOR.orange[800], color: 'white' }}
+        >
+          Show More
+        </button>
+        <div className="popupcalendar relative z-10">
+          <div
+            className="more-button bg-gray-100 rounded-full w-9 h-9 flex items-center justify-center cursor-pointer hover:bg-gray-200 transition-colors"
+            data-productbtn
+            onClick={() => setIsCalendarOpen((v) => !v)}
+          >
+            <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="lucide lucide-more-vertical"><circle cx="12" cy="12" r="1"></circle><circle cx="12" cy="5" r="1"></circle><circle cx="12" cy="19" r="1"></circle></svg>
+          </div>
+          <div
+            ref={calendarRef}
+            className={`calendar-error absolute right-0 top-12 bg-white border border-gray-200 rounded-xl shadow-xl p-4 w-72 transition-all duration-200 ${isCalendarOpen ? 'opacity-100 scale-100' : 'opacity-0 scale-95 pointer-events-none'}`}
+          >
+            <p className="text-sm font-semibold text-gray-800 mb-2">Enter Start Date</p>
+            <input type="datetime-local" className="date-input border font-medium border-gray-300 rounded px-2 py-1 mb-2 w-full text-sm" value={startDate} onChange={e => setStartDate(e.target.value)} />
+            <p className="text-sm font-semibold text-gray-800 mb-2">Enter End Date</p>
+            <input type="datetime-local" className="date-input border font-medium border-gray-300 rounded px-2 py-1 mb-4 w-full text-sm" value={endDate} onChange={e => setEndDate(e.target.value)} />
+            <div className='flex justify-between gap-2'>
+              <button type="button" className="w-full text-white px-3 py-2 rounded-lg text-sm transition-colors" onClick={handleShow} style={{ backgroundColor: MY_COLOR.orange[800] }}>
+                Show
+              </button>
+            </div>
+          </div>
+        </div>
+      </div>
+      <div className="mb-2">
+        <h2 className="text-lg font-semibold text-gray-800 whitespace-normal">{chartTitle}</h2>
+      </div>
+      <div className="flex-grow flex items-center justify-center">
+        {isLoading ? (
+          <div className="text-gray-500">Loading Chart...</div>
+        ) : noData ? (
+          <div className="text-gray-500 text-center px-4">No data available for the selected period.</div>
+        ) : (
+          <div className="w-full h-full" ref={chartRef}></div>
+        )}
+      </div>
+    </div>
+  );
+};
+
+export default ChartMostVisitedProducts;
