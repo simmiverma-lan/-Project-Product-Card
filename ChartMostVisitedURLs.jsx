@@ -31,9 +31,9 @@ const ChartMostVisitedURLs = ({ MY_COLOR, onShowMore }) => {
     const ProjectId = 94;
 
     return fetch(`${import.meta.env.VITE_API_URL}/${endpoint}?projectId=${ProjectId}&start_time=${start.slice(0, 10)}&end_time=${end.slice(0, 10)}`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-      })
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+    })
       .then(response => {
         if (!response.ok) {
           throw new Error(`HTTP error! status: ${response.status}`);
@@ -43,9 +43,8 @@ const ChartMostVisitedURLs = ({ MY_COLOR, onShowMore }) => {
       .then(data => {
         setIsLoading(false);
         if (!data || !data.topUrls || data.topUrls.length === 0) {
-          return []; // Return empty array if no data
+          return [];
         }
-        // Map the data to the format expected by the chart
         return data.topUrls.map(item => ({
           x: item.url,
           value: Number(item.count)
@@ -54,7 +53,7 @@ const ChartMostVisitedURLs = ({ MY_COLOR, onShowMore }) => {
       .catch(error => {
         console.error(`Error fetching ${endpoint} data:`, error);
         setIsLoading(false);
-        return []; // Return empty array on error
+        return [];
       });
   };
 
@@ -62,7 +61,7 @@ const ChartMostVisitedURLs = ({ MY_COLOR, onShowMore }) => {
     getDataForDateRange(startDate, endDate, type).then(data => {
       setChartData(data);
     });
-  }, [type]); // Dependency array includes 'type' to refetch on change
+  }, [type, startDate, endDate]);
 
   useEffect(() => {
     if (chartRef.current && !isLoading) {
@@ -73,13 +72,13 @@ const ChartMostVisitedURLs = ({ MY_COLOR, onShowMore }) => {
 
       const noData = !chartData || chartData.length === 0;
       if (noData) return;
-      
+
       const chart = anychart.pie3d(chartData);
       chart.innerRadius(type === 'chart3b' ? '30%' : '0%');
       chart.title({
         text: type === 'chart3' ? 'Most Visited URLs' : 'Most Visited URLs (Unique Users)',
-        fontSize: '0.8rem',
-        fontWeight: '400',
+        fontSize: '1rem',
+        fontWeight: '500',
         fontFamily: 'Roboto, sans-serif',
         fontColor: 'black',
         hAlign: 'center',
@@ -124,47 +123,48 @@ const ChartMostVisitedURLs = ({ MY_COLOR, onShowMore }) => {
           Show More
         </button>
         <div className="flex items-center">
-            <button
-                type="button"
-                className="text-white px-2 py-2 rounded-lg transition-colors"
-                onClick={() => setType(type === 'chart3' ? 'chart3b' : 'chart3')}
-                style={{ backgroundColor: MY_COLOR.orange[800], color: 'white' }}
+          <button
+            type="button"
+            className="text-white px-2 py-2 rounded-lg transition-colors"
+            onClick={() => setType(type === 'chart3' ? 'chart3b' : 'chart3')}
+            style={{ backgroundColor: MY_COLOR.orange[800], color: 'white' }}
+          >
+            {type === 'chart3' ? 'Unique Users' : 'All Users'}
+          </button>
+          <div className="popupcalendar relative z-10 ml-2">
+            <div
+              className="more-button bg-gray-100 rounded-full w-9 h-9 flex items-center justify-center cursor-pointer hover:bg-gray-200 transition-colors"
+              data-urlbtn
+              onClick={() => setIsCalendarOpen((v) => !v)}
             >
-                {type === 'chart3' ? 'Unique Users' : 'All Users'}
-            </button>
-            <div className="popupcalendar relative z-10 ml-2">
-                <div
-                    className="more-button bg-gray-100 rounded-full w-9 h-9 flex items-center justify-center cursor-pointer hover:bg-gray-200 transition-colors"
-                    data-urlbtn
-                    onClick={() => setIsCalendarOpen((v) => !v)}
-                >
-                    <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="lucide lucide-more-vertical">
-                        <circle cx="12" cy="12" r="1"></circle><circle cx="12" cy="5" r="1"></circle><circle cx="12" cy="19" r="1"></circle>
-                    </svg>
-                </div>
-                <div
-                    className={`calendar-error absolute right-0 top-12 bg-white border border-gray-200 rounded-xl shadow-xl p-4 w-72 transition-all duration-200 ${isCalendarOpen ? 'opacity-100 scale-100' : 'opacity-0 scale-95 pointer-events-none'}`}
-                    id="calendar3-local"
-                    ref={calendarRef}
-                >
-                  <p className="text-sm font-semibold text-gray-800 mb-2">Select Date Range</p>
-                  <input type="datetime-local" className="date-input border font-medium border-gray-300 rounded px-2 py-1 mb-2 w-full text-sm" value={startDate} onChange={e => setStartDate(e.target.value)} />
-                  <input type="datetime-local" className="date-input border font-medium border-gray-300 rounded px-2 py-1 mb-4 w-full text-sm" value={endDate} onChange={e => setEndDate(e.target.value)} />
-                  <div className='flex justify-between gap-2'>
-                      <button type="button" className="w-full text-white px-3 py-2 rounded-lg text-sm transition-colors" onClick={handleShow} style={{ backgroundColor: MY_COLOR.orange[800] }}>
-                          Show
-                      </button>
-                  </div>
-                </div>
+              <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="lucide lucide-more-vertical">
+                <circle cx="12" cy="12" r="1"></circle><circle cx="12" cy="5" r="1"></circle><circle cx="12" cy="19" r="1"></circle>
+              </svg>
             </div>
+            <div
+              className={`calendar-error absolute right-0 top-12 bg-white border border-gray-200 rounded-xl shadow-xl p-4 w-72 transition-all duration-200 ${isCalendarOpen ? 'opacity-100 scale-100' : 'opacity-0 scale-95 pointer-events-none'}`}
+              id="calendar3-local"
+              ref={calendarRef}
+            >
+              <p className="text-sm font-semibold text-gray-800 mb-2">Select Date Range</p>
+              <input type="datetime-local" className="date-input border font-medium border-gray-300 rounded px-2 py-1 mb-2 w-full text-sm" value={startDate} onChange={e => setStartDate(e.target.value)} />
+              <input type="datetime-local" className="date-input border font-medium border-gray-300 rounded px-2 py-1 mb-4 w-full text-sm" value={endDate} onChange={e => setEndDate(e.target.value)} />
+              <div className='flex justify-between gap-2'>
+                <button type="button" className="w-full text-white px-3 py-2 rounded-lg text-sm transition-colors" onClick={handleShow} style={{ backgroundColor: MY_COLOR.orange[800] }}>
+                  Show
+                </button>
+              </div>
+            </div>
+          </div>
         </div>
       </div>
-      <div className="mb-2">
-        <h2 className="text-lg font-semibold text-gray-800 whitespace-normal">
-          {type === 'chart3' ? 'Most Visited URLs' : 'Most Visited URLs (Unique Users)'}
-        </h2>
-      </div>
-      
+      {isLoading || noData ? (
+        <div className="mb-2">
+          <h2 className="text-lg font-semibold text-gray-800 whitespace-normal text-center">
+            {isLoading ? 'Loading Chart...' : 'No Data Available'}
+          </h2>
+        </div>
+      ) : null}
       <div className="flex-grow flex items-center justify-center">
         {isLoading ? (
           <div className="text-gray-500">Loading Chart...</div>
