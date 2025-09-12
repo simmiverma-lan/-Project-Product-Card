@@ -1,16 +1,22 @@
 import React, { useEffect, useRef, useState } from 'react';
 import anychart from 'anychart';
 
+
+function getYesterdayDateTime() {
+  const yesterday = new Date();
+  yesterday.setDate(yesterday.getDate() - 1);
+  const year = yesterday.getFullYear();
+  const month = String(yesterday.getMonth() + 1).padStart(2, '0');
+  const day = String(yesterday.getDate()).padStart(2, '0');
+  return `${year}-${month}-${day}T00:00`;
+}
+
 function getTodayDateTime() {
   const now = new Date();
-  now.setHours(0, 0, 0, 0);
-  return now.toISOString().slice(0, 16);
-}
-function getTomorrowDateTime() {
-  const tomorrow = new Date();
-  tomorrow.setDate(tomorrow.getDate() + 1);
-  tomorrow.setHours(23, 59, 0, 0);
-  return tomorrow.toISOString().slice(0, 16);
+  const year = now.getFullYear();
+  const month = String(now.getMonth() + 1).padStart(2, '0');
+  const day = String(now.getDate()).padStart(2, '0');
+  return `${year}-${month}-${day}T00:00`;
 }
 
 const ChartMostVisitedCategories = ({ MY_COLOR, onShowMore }) => {
@@ -18,12 +24,47 @@ const ChartMostVisitedCategories = ({ MY_COLOR, onShowMore }) => {
   const chartInstanceRef = useRef(null);
   const [isCalendarOpen, setIsCalendarOpen] = useState(false);
   const calendarRef = useRef(null);
-  const [startDate, setStartDate] = useState(getTodayDateTime());
-  const [endDate, setEndDate] = useState(getTomorrowDateTime());
+
+  const [startDate, setStartDate] = useState(() => {
+    const savedDate = localStorage.getItem('chartStartDate');
+    return savedDate || getTodayDateTime();
+  });
+
+  const [endDate, setEndDate] = useState(() => {
+    const savedDate = localStorage.getItem('chartEndDate');
+    return savedDate || getYesterdayDateTime();
+  })
+
   const [chartData, setChartData] = useState([]);
+  const [error, setError] = useState(null);
+  const [loading, setLoading] = useState(false);
+
+  useEffect(() => {
+    localStorage.setItem('chartStartDate', startDate);
+  }, [startDate]);
+
+  useEffect(() => {
+    localStorage.setItem('chartEndDate', endDate);
+  }, [endDate]);
 
   function getDataForDateRange(start, end) {
-    return fetch(`${import.meta.env.VITE_API_URL}/api/visited-categories?start=${start}&end=${end}`)
+    setLoading(true);
+    setError(null);
+    const apiUrl = 'http://51.79.81.34:5001/getQAdata';
+
+    const requestBody = {
+      projectId: 94,
+      start_time: start.split('T')[0],
+      end_time: end.split('T')[0],
+    };
+
+    return fetch(apiUrl, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify(requestBody),
+    })
       .then(response => {
         if (!response.ok) {
           throw new Error(`HTTP error! status: ${response.status}`);
@@ -35,23 +76,37 @@ const ChartMostVisitedCategories = ({ MY_COLOR, onShowMore }) => {
         return response.json();
       })
       .then(data => {
-        if (!data || data.length === 0) {
+        const categoriesData = data?.Search || {};
+        const filteredKeys = Object.keys(categoriesData).filter(key => key !== 'totalCount' && key !== 'uniqueUsers');
+
+        if (filteredKeys.length === 0) {
           return [];
         }
-        return data.map(item => ({
-          x: item.category || item.name,
-          value: item.visits || item.value
+
+        return filteredKeys.map(key => ({
+          x: key,
+          value: categoriesData[key]?.totalCount || 0,
         }));
       })
-      .catch(error => {
+      .catch(fetchError => {
         if (import.meta.env.DEV) {
-          console.warn('API endpoint not available (development mode):', error.message);
+          console.warn('API endpoint not available (development mode):', fetchError.message);
         } else {
-          console.error('Error fetching visited categories data:', error);
+          console.error('Error fetching visited categories data:', fetchError);
         }
+        setError('Error fetching data. Please try again.');
         return [];
+      })
+      .finally(() => {
+        setLoading(false);
       });
   }
+
+  useEffect(() => {
+    getDataForDateRange(startDate, endDate).then(data => {
+      setChartData(data);
+    });
+  }, []);
 
   useEffect(() => {
     if (chartRef.current) {
@@ -65,8 +120,8 @@ const ChartMostVisitedCategories = ({ MY_COLOR, onShowMore }) => {
       chart.innerRadius('30%');
       chart.title({
         text: 'Most Visited Categories',
-        fontSize: '0.8rem',
-        fontWeight: '400',
+        fontSize: '1rem',
+        fontWeight: '500',
         width: '200px',
         fontFamily: 'Roboto, sans-serif',
         fontColor: 'black',
@@ -94,8 +149,26 @@ const ChartMostVisitedCategories = ({ MY_COLOR, onShowMore }) => {
     e.preventDefault();
     e.stopPropagation();
     setIsCalendarOpen(false);
-    
     getDataForDateRange(startDate, endDate).then(data => {
+      setChartData(data);
+    });
+  };
+
+  const handleClear = (e) => {
+    e.preventDefault();
+    e.stopPropagation();
+    const today = getTodayDateTime();
+    const yesterday = getYesterdayDateTime();
+
+    localStorage.removeItem('chartStartDate');
+    localStorage.removeItem('chartEndDate');
+
+    setStartDate(today);
+    setEndDate(yesterday);
+
+    setChartData([]);
+
+    getDataForDateRange(today, yesterday).then(data => {
       setChartData(data);
     });
   };
@@ -114,16 +187,18 @@ const ChartMostVisitedCategories = ({ MY_COLOR, onShowMore }) => {
           Show More
         </button>
       </div>
-      <div className="mb-2">
-        <h2 className="text-lg font-semibold text-gray-800 whitespace-normal">Most Visited Categories</h2>
-      </div>
+      {!loading && chartData.length === 0 && (
+        <div className="mb-2">
+          <h2 className="text-lg font-semibold text-gray-800 whitespace-normal">
+            Most Searched Keywords
+          </h2>
+        </div>
+      )}
       <div className="popupcalendar absolute top-3 right-3 z-10">
         <div
           className="more-button bg-gray-100 rounded-full w-9 h-9 flex items-center justify-center cursor-pointer hover:bg-gray-200 transition-colors"
           data-categorybtn
           onClick={() => {
-            setStartDate(getTodayDateTime());
-            setEndDate(getTomorrowDateTime());
             setIsCalendarOpen((v) => !v);
           }}
         >
@@ -148,24 +223,34 @@ const ChartMostVisitedCategories = ({ MY_COLOR, onShowMore }) => {
               className="w-1/2 text-white px-3 py-2 rounded-lg text-sm transition-colors"
               onClick={handleShow}
               style={{ backgroundColor: MY_COLOR.orange[800] }}
+              disabled={loading}
             >
-              Show
+              {loading ? 'Loading...' : 'Show'}
             </button>
             <button
               type="button"
               className="w-1/2 bg-orange-800 rounded-lg px-2 py-1 font-medium text-sm text-white"
               style={{ backgroundColor: MY_COLOR.orange[800] }}
-              onClick={(e) => { e.preventDefault(); e.stopPropagation(); setStartDate(getTodayDateTime()); setEndDate(getTomorrowDateTime()); }}
+              onClick={handleClear}
+              disabled={loading}
             >
               Clear
             </button>
           </div>
+          {error && <p className="text-red-500 text-xs mt-2">{error}</p>}
         </div>
       </div>
-      {noData && (
-        <div className="flex items-center justify-center w-full h-[300px] text-gray-500 text-sm">There is no data</div>
-      )}
-      <div className={`graphtwochart flex items-center justify-center w-full h-[300px] ${noData ? 'hidden' : ''}`} ref={chartRef}></div>
+
+      <div className="flex items-center justify-center w-full h-[300px]">
+        {loading && <div className="text-gray-500 text-sm">Loading...</div>}
+        {!loading && error && <div className="text-red-500 text-sm">{error}</div>}
+        {!loading && !error && noData && (
+          <div className="text-gray-500 text-sm">There is no data</div>
+        )}
+        {!loading && !error && !noData && (
+          <div className="w-full h-full " ref={chartRef}></div>
+        )}
+      </div>
     </div>
   );
 };
