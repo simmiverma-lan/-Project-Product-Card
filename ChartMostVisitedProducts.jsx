@@ -1,17 +1,17 @@
 import React, { useEffect, useRef, useState } from 'react';
 import anychart from 'anychart';
 
-// Helper functions to get default date ranges
 function getTodayDateTime() {
   const now = new Date();
   now.setHours(0, 0, 0, 0);
   return now.toISOString().slice(0, 16);
 }
-function getTomorrowDateTime() {
-  const tomorrow = new Date();
-  tomorrow.setDate(tomorrow.getDate() + 1);
-  tomorrow.setHours(23, 59, 0, 0);
-  return tomorrow.toISOString().slice(0, 16);
+
+function getYesterdayDateTime() {
+  const yesterday = new Date();
+  yesterday.setDate(yesterday.getDate() - 1);
+  yesterday.setHours(23, 59, 0, 0);
+  return yesterday.toISOString().slice(0, 16);
 }
 
 const ChartMostVisitedProducts = ({ MY_COLOR, onShowMore }) => {
@@ -19,13 +19,28 @@ const ChartMostVisitedProducts = ({ MY_COLOR, onShowMore }) => {
   const chartInstanceRef = useRef(null);
   const [isCalendarOpen, setIsCalendarOpen] = useState(false);
   const calendarRef = useRef(null);
-  const [startDate, setStartDate] = useState(getTodayDateTime());
-  const [endDate, setEndDate] = useState(getTomorrowDateTime());
+  
+  const [startDate, setStartDate] = useState(() => {
+    const savedDate = localStorage.getItem('productChartStartDate');
+    return savedDate || getTodayDateTime();
+  });
+  const [endDate, setEndDate] = useState(() => {
+    const savedDate = localStorage.getItem('productChartEndDate');
+    return savedDate || getYesterdayDateTime();
+  });
+  
   const [chartData, setChartData] = useState([]);
-  const [isLoading, setIsLoading] = useState(true); // NEW: Loading state
-  const [chartTitle, setChartTitle] = useState(''); // NEW: Dynamic title state
+  const [isLoading, setIsLoading] = useState(true);
+  const [chartTitle, setChartTitle] = useState('');
+  const ProjectId = 94;
 
-  const ProjectId = 94; 
+  useEffect(() => {
+    localStorage.setItem('productChartStartDate', startDate);
+  }, [startDate]);
+  
+  useEffect(() => {
+    localStorage.setItem('productChartEndDate', endDate);
+  }, [endDate]);
 
   function getDataForDateRange(start, end) {
     setIsLoading(true);
@@ -66,20 +81,15 @@ const ChartMostVisitedProducts = ({ MY_COLOR, onShowMore }) => {
     });
   }
 
-  // NEW: useEffect to fetch data on initial load
   useEffect(() => {
-    // Set the dynamic chart title based on ProjectId
     const name = [94, 105].includes(parseInt(ProjectId)) ? 'Most Visited Blogs' : 'Most Visited Products';
     setChartTitle(name);
 
-    // Fetch the initial data
     getDataForDateRange(startDate, endDate).then(data => {
       setChartData(data);
-       console.log('API returned and transformed data:', data);
     });
-  }, []); // Empty dependency array means this runs only once on mount
+  }, []);
 
-  // useEffect to draw the chart when data is available
   useEffect(() => {
     if (chartRef.current && !isLoading) {
       if (chartInstanceRef.current) {
@@ -88,28 +98,19 @@ const ChartMostVisitedProducts = ({ MY_COLOR, onShowMore }) => {
 
       const noData = !chartData || chartData.length === 0;
       if (noData) {
-        chartRef.current.innerHTML = ''; // Clear previous chart if no new data
+        chartRef.current.innerHTML = `<div class="text-gray-500 text-center px-4">No data available for the selected period.</div>`;
         return;
       }
       
       const chart = anychart.pie3d(chartData);
       chart.innerRadius('30%');
-      chart.title({
-        text: chartTitle, // Use the dynamic title from state
-        fontSize: '0.8rem',
-        fontWeight: '400',
-        fontFamily: 'Roboto, sans-serif',
-        fontColor: 'black',
-        hAlign: 'center',
-        vAlign: 'top',
-      });
+      
       chart.container(chartRef.current);
       chart.draw();
       chartInstanceRef.current = chart;
     }
-  }, [chartData, isLoading, chartTitle]); // Re-run if data, loading state, or title changes
+  }, [chartData, isLoading, chartTitle]);
 
-  // useEffect to handle closing the calendar
   useEffect(() => {
     const onWinClick = (e) => {
       if (calendarRef.current && !calendarRef.current.contains(e.target) && !e.target.closest('[data-productbtn]')) {
@@ -127,11 +128,22 @@ const ChartMostVisitedProducts = ({ MY_COLOR, onShowMore }) => {
     getDataForDateRange(startDate, endDate).then(data => {
       setChartData(data);
     });
-      console.log('Fetching data for range:', { 
-        start: startDate, 
-        end: endDate 
-    });
+  };
+  
+  const handleClear = (e) => {
+    e.preventDefault();
+    e.stopPropagation();
+    const today = getTodayDateTime();
+    const yesterday = getYesterdayDateTime();
     
+    localStorage.removeItem('productChartStartDate');
+    localStorage.removeItem('productChartEndDate');
+    
+    setStartDate(today);
+    setEndDate(yesterday);
+    getDataForDateRange(today, yesterday).then(data => {
+      setChartData(data);
+    });
   };
 
   const noData = !chartData || chartData.length === 0;
@@ -167,13 +179,23 @@ const ChartMostVisitedProducts = ({ MY_COLOR, onShowMore }) => {
               <button type="button" className="w-full text-white px-3 py-2 rounded-lg text-sm transition-colors" onClick={handleShow} style={{ backgroundColor: MY_COLOR.orange[800] }}>
                 Show
               </button>
+              <button
+                type="button"
+                className="w-1/2 bg-orange-800 rounded-lg px-2 py-1 font-medium text-sm text-white"
+                style={{ backgroundColor: MY_COLOR.orange[800] }}
+                onClick={handleClear}
+              >
+                Clear
+              </button>
             </div>
           </div>
         </div>
       </div>
-      <div className="mb-2">
-        <h2 className="text-lg font-semibold text-gray-800 whitespace-normal">{chartTitle}</h2>
-      </div>
+      {!isLoading && (
+        <div className="mb-2">
+          <h2 className="text-lg font-medium  text-gray-800 whitespace-normal text-center">{chartTitle}</h2>
+        </div>
+      )}
       <div className="flex-grow flex items-center justify-center">
         {isLoading ? (
           <div className="text-gray-500">Loading Chart...</div>
