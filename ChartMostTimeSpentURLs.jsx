@@ -32,6 +32,7 @@ const ChartMostTimeSpentURLs = ({ MY_COLOR, onShowMore }) => {
     const qs = `start=${encodeURIComponent(start)}&end=${encodeURIComponent(end)}`;
     return fetch(`${import.meta.env.VITE_API_URL}/api/time-spent-urls?${qs}`)
       .then(response => {
+        console.log('Fetching data from:', response.url);
         if (!response.ok) {
           throw new Error(`HTTP error! status: ${response.status}`);
         }
@@ -70,9 +71,9 @@ const ChartMostTimeSpentURLs = ({ MY_COLOR, onShowMore }) => {
       chart.column(chartData);
       chart.title({
         text: 'Most Time Spent on URLs',
-        fontSize: '0.8rem',
-        fontWeight: '400',
-        width: '200px',
+        fontSize: '1rem',
+        fontWeight: '500',
+        width: '300px',
         fontFamily: 'Roboto, sans-serif',
         fontColor: 'black',
         hAlign: 'center',
@@ -113,9 +114,6 @@ const ChartMostTimeSpentURLs = ({ MY_COLOR, onShowMore }) => {
         >
           Show More
         </button>
-      </div>
-      <div className="mb-2">
-        <h2 className="text-lg font-semibold text-gray-800 whitespace-normal">Most Time Spent on URLs</h2>
       </div>
       <div className="popupcalendar absolute top-3 right-3 z-10">
         <div
