@@ -3,16 +3,19 @@ import ApexCharts from 'apexcharts';
 
 const ChartMostUsersUTM = ({ MY_COLOR, onShowMore }) => {
   const chartRef = useRef(null);
+  
   useEffect(() => {
     if (!chartRef.current) return;
+    const chartSeries = [76, 67, 61, 90];
+
     const options = {
-      series: [76, 67, 61, 90],
+      series: chartSeries,
       chart: { height: 300, type: 'radialBar' },
       title: {
-        text: 'Most Users from UTM Source',
+        text: chartSeries.length > 0 ? 'Most Users from UTM Source' : '',
         align: 'center',
-        margin: 20,
-        style: { fontSize: '0.8rem', fontWeight: 400, fontFamily: 'Roboto, sans-serif', color: 'black' },
+        margin: 30,
+        style: { fontSize: '1rem', fontWeight: 500, fontFamily: 'Roboto, sans-serif', color: 'black' },
       },
       plotOptions: {
         radialBar: {
@@ -44,12 +47,9 @@ const ChartMostUsersUTM = ({ MY_COLOR, onShowMore }) => {
       <div className="flex justify-between items-center mb-2">
         <button type="button" onClick={() => onShowMore('chart1')} style={{ backgroundColor: MY_COLOR.orange[800], color: 'white' }} className="text-white px-2 py-2 rounded-lg">Show More</button>
       </div>
-      <h2 className="text-lg font-semibold text-gray-800 whitespace-normal">Most Users from UTM Source</h2>
       <div className="flex-grow flex items-center justify-center" ref={chartRef}></div>
     </div>
   );
 };
 
 export default ChartMostUsersUTM;
-
-
